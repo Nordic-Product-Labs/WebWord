@@ -20,6 +20,8 @@
         version: 1,
         title: document.getElementById('doc-title')?.value || 'Untitled Document',
         delta: window.quill.getContents(),
+        pageSettings: window.DocumentSettings?.get(),
+        references: window.Citations?.getReferences?.() || [],
         savedAt: Date.now(),
       }));
       dirty = false;
@@ -63,7 +65,10 @@
           draft.delta.ops.some(op => !op || !Object.prototype.hasOwnProperty.call(op, 'insert'))) {
         throw new Error('Invalid saved document');
       }
+      window.DocumentSettings?.set(draft.pageSettings);
+      window.Citations?.setReferences?.(draft.references || []);
       window.quill.setContents(draft.delta, 'silent');
+      window.Citations?.refresh?.();
       const title = document.getElementById('doc-title');
       if (title) title.value = draft.title || 'Untitled Document';
       window.quill.history.clear();

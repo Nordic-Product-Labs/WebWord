@@ -24,7 +24,7 @@
 .ql-editor {
   height: auto;
   padding: 0 !important;
-  min-height: calc(var(--page-height) - (var(--page-padding) * 2));
+  min-height: calc(var(--page-height) - var(--page-margin-top, var(--page-padding)) - var(--page-margin-bottom, var(--page-padding)));
   overflow: visible !important;
   color: var(--text-primary);
   caret-color: var(--accent);
@@ -57,7 +57,7 @@
 /* ─── Paragraph & Spacing ────────────────────────────────── */
 .ql-editor p {
   margin-bottom: 0.5em;
-  line-height: 1.7;
+  line-height: inherit;
   break-inside: auto;
   orphans: 2;
   widows: 2;
@@ -167,6 +167,74 @@
 .ql-editor a:hover {
   color: var(--accent-hover);
   text-decoration-color: var(--accent);
+}
+
+.ql-editor .academic-citation {
+  color: inherit;
+  white-space: nowrap;
+  font-size: 0.92em;
+  vertical-align: baseline;
+}
+
+.ql-editor .academic-table,
+.ql-editor .academic-equation,
+.ql-editor .academic-list,
+.ql-editor .academic-contents {
+  display: block;
+  margin: 1.2em 0;
+  white-space: normal;
+  break-inside: avoid;
+}
+
+.academic-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.academic-table th,
+.academic-table td {
+  border: 1px solid var(--border);
+  padding: 6px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.academic-table th { background: var(--bg-btn-hover); font-weight: 600; }
+.academic-table figcaption,
+.academic-caption,
+.academic-equation figcaption { color: var(--text-secondary); font-size: 0.9em; }
+.academic-table figcaption,
+.academic-caption { text-align: center; font-style: italic; }
+.academic-equation { text-align: center; }
+.academic-equation math { font-size: 1.15em; }
+.academic-equation .equation-body { overflow-x: auto; }
+.academic-footnote { font-size: 0.75em; vertical-align: super; }
+.academic-contents ol,
+.academic-list ol { margin: 0.5em 0 0; padding-left: 2em; }
+.academic-contents a { color: inherit; text-decoration: none; }
+.academic-contents a:hover { text-decoration: underline; }
+
+.ql-editor .doc-page-break {
+  display: block;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border-top: 1px dashed var(--accent);
+  break-after: page;
+  page-break-after: always;
+  overflow: visible;
+}
+
+.ql-editor .doc-page-break::after {
+  content: 'Page break';
+  position: relative;
+  top: -0.75em;
+  display: inline-block;
+  padding: 0 5px;
+  background: var(--bg-page);
+  color: var(--accent);
+  font: 9px 'Inter', sans-serif;
 }
 
 /* ─── Horizontal Rule ────────────────────────────────────── */
