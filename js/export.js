@@ -95,14 +95,22 @@
   }
 
 
-  function buildPrintPage(title, bodyHtml) {
+  function buildPrintPage(title, bodyHtml, settings) {
+    const paperSize = settings.paper === 'letter' ? 'letter' : 'A4';
+    const header = settings.header
+      ? '<header class="running-header">' + escapeHtml(settings.header) + '</header>'
+      : '';
+    const footer = settings.footer || settings.pageNumbers
+      ? '<footer class="running-footer"><span>' + escapeHtml(settings.footer || '') + '</span>' +
+        (settings.pageNumbers ? '<span class="page-number"></span>' : '') + '</footer>'
+      : '';
     return (
       '<!DOCTYPE html>\n<html lang="en">\n<head>\n' +
       '<meta charset="utf-8"><title>' + escapeHtml(title) + '</title>\n' +
       '<style>\n' +
-      '@page{margin:25mm;size:A4 portrait}\n' +
+      '@page{margin:' + settings.marginTop + 'mm ' + settings.marginRight + 'mm ' + settings.marginBottom + 'mm ' + settings.marginLeft + 'mm;size:' + paperSize + ' portrait}\n' +
       '*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}\n' +
-      'html,body{font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.6;color:#000;background:#fff}\n' +
+      'html,body{font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:' + settings.lineSpacing + ';color:#000;background:#fff}\n' +
       'p{margin-bottom:.4em}h1{font-size:24pt;font-weight:700;margin:.4em 0}h2{font-size:18pt;font-weight:700;margin:.4em 0}h3{font-size:14pt;font-weight:700;margin:.4em 0}\n' +
       'blockquote{border-left:4px solid #bbb;padding-left:1em;font-style:italic;margin:.5em 0}\n' +
       'pre{background:#f5f5f5;border:1px solid #ddd;border-radius:3px;padding:.6em .8em;font-family:monospace;font-size:10pt;white-space:pre-wrap;margin:.5em 0}\n' +
@@ -113,10 +121,40 @@
       '.ql-indent-1{padding-left:3em}.ql-indent-2{padding-left:6em}.ql-indent-3{padding-left:9em}\n' +
       'img{max-width:100%;height:auto;image-rendering:auto;break-inside:avoid;page-break-inside:avoid}\n' +
       'img[data-image-align="left"]{margin:.8em auto .8em 0}img[data-image-align="right"]{margin:.8em 0 .8em auto}img[data-image-align="center"]{margin:.8em auto}\n' +
+      'table{width:100%;border-collapse:collapse;font-size:10pt}th,td{border:1px solid #777;padding:5px 8px;text-align:left;vertical-align:top}\n' +
+      'figure.academic-table,figure.academic-equation,.academic-list,.academic-contents{margin:1em 0;break-inside:avoid;page-break-inside:avoid}\n' +
+      'figure.academic-table figcaption,figcaption.academic-caption{font-style:italic;text-align:center;margin:.4em 0}.academic-equation{text-align:center}.academic-footnote{font-size:8pt;vertical-align:super}\n' +
+      '.doc-page-break{display:block;height:0;break-after:page;page-break-after:always}\n' +
+      '.running-header,.running-footer{position:fixed;left:0;right:0;font:9pt Arial,Helvetica,sans-serif;color:#555;display:flex;justify-content:space-between}\n' +
+      '.running-header{top:-' + Math.max(5, settings.marginTop * 0.62) + 'mm;justify-content:center}\n' +
+      '.running-footer{bottom:-' + Math.max(5, settings.marginBottom * 0.62) + 'mm}.page-number:after{content:counter(page)}\n' +
       '</style>\n' +
       '</head>\n' +
-      '<body onload="window.print()">' + bodyHtml + '</body>\n</html>'
+      '<body onload="window.print()">' + header + footer + bodyHtml + '</body>\n</html>'
     );
+  }
+
+  function addPdfRunningMatter(pdf, settings) {
+    if (!settings.header && !settings.footer && !settings.pageNumbers) return;
+    const width = pdf.internal.pageSize.getWidth();
+    const height = pdf.internal.pageSize.getHeight();
+    pdf.setFontSize(9);
+    pdf.setTextColor(85, 85, 85);
+    const pageCount = pdf.getNumberOfPages();
+    for (let page = 1; page <= pageCount; page += 1) {
+      pdf.setPage(page);
+      if (settings.header) {
+        pdf.text(settings.header, width / 2, Math.max(5, settings.marginTop * 0.62), {
+          align: 'center',
+          maxWidth: width - settings.marginLeft - settings.marginRight,
+        });
+      }
+      const footerY = height - Math.max(4, settings.marginBottom * 0.42);
+      if (settings.footer) pdf.text(settings.footer, settings.marginLeft, footerY);
+      if (settings.pageNumbers) {
+        pdf.text(String(page), width - settings.marginRight, footerY, { align: 'right' });
+      }
+    }
   }
 
   async function exportPDF() {
@@ -131,6 +169,10 @@
 
     const filename = getFilename() + '.pdf';
     const root = document.documentElement;
+    const pageSettings = window.DocumentSettings?.get() || {
+      paper: 'a4', marginTop: 20, marginRight: 20, marginBottom: 20, marginLeft: 20,
+      lineSpacing: 1.5, header: '', footer: '', pageNumbers: true,
+    };
     const prevTheme = root.getAttribute('data-theme');
     const prevEditorMinHeight = editor.style.minHeight;
     const busyStart = Date.now();
@@ -151,7 +193,7 @@
       editor.style.minHeight = '0';
 
       const opt = {
-        margin:      [20, 20, 20, 20],
+        margin:      [pageSettings.marginTop, pageSettings.marginRight, pageSettings.marginBottom, pageSettings.marginLeft],
         filename:    filename,
         image:       { type: 'png', quality: 1 },
         html2canvas: {
@@ -178,14 +220,18 @@
         },
         jsPDF: {
           unit:        'mm',
-          format:      'a4',
+          format:      pageSettings.paper === 'letter' ? 'letter' : 'a4',
           orientation: 'portrait',
           compress:    true,
           precision:   16,
         },
       };
 
-      await html2pdf().set(opt).from(editor).save();
+      const worker = html2pdf().set(opt).from(editor).toPdf();
+      await worker.get('pdf').then(function (pdf) {
+        addPdfRunningMatter(pdf, pageSettings);
+      });
+      await worker.save();
       window.showToast('✓ "' + filename + '" downloaded', 'success');
     } catch (err) {
       console.error('PDF export error:', err);
@@ -220,7 +266,11 @@
       return;
     }
 
-    const page = buildPrintPage(title, safeBody);
+    const settings = window.DocumentSettings?.get() || {
+      paper: 'a4', marginTop: 25.4, marginRight: 25.4, marginBottom: 25.4, marginLeft: 25.4,
+      lineSpacing: 1.5, header: '', footer: '', pageNumbers: true,
+    };
+    const page = buildPrintPage(title, safeBody, settings);
     const blob = new Blob([page], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const tab = window.open(url, '_blank');

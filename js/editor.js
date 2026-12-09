@@ -19,6 +19,273 @@
   HrBlot.tagName  = 'hr';
   Quill.register(HrBlot, true);
 
+  class PageBreakBlot extends Quill.import('blots/block/embed') {
+    static create() {
+      const node = super.create();
+      node.setAttribute('aria-label', 'Page break');
+      return node;
+    }
+
+    static value() { return true; }
+  }
+  PageBreakBlot.blotName = 'pageBreak';
+  PageBreakBlot.tagName = 'div';
+  PageBreakBlot.className = 'doc-page-break';
+  Quill.register(PageBreakBlot, true);
+
+  const Embed = Quill.import('blots/embed');
+  class CitationBlot extends Embed {
+    static create(value) {
+      const node = super.create();
+      const id = value && typeof value.id === 'string' ? value.id : '';
+      node.dataset.referenceId = id;
+      node.textContent = value && typeof value.label === 'string' ? value.label : '[?]';
+      node.setAttribute('contenteditable', 'false');
+      node.setAttribute('aria-label', 'Academic citation');
+      return node;
+    }
+
+    static value(node) {
+      return { id: node.dataset.referenceId || '', label: node.textContent || '[?]' };
+    }
+  }
+  CitationBlot.blotName = 'citation';
+  CitationBlot.tagName = 'span';
+  CitationBlot.className = 'academic-citation';
+  Quill.register(CitationBlot, true);
+
+  const AcademicBlock = Quill.import('blots/block/embed');
+
+  function readAcademicData(node, key, fallback) {
+    try { return JSON.parse(node.dataset[key] || ''); } catch (_) { return fallback; }
+  }
+
+  function boundedText(value, limit) {
+    return typeof value === 'string' ? value.slice(0, limit) : '';
+  }
+
+  function normalizeTableData(value) {
+    const rows = Array.isArray(value && value.rows) ? value.rows.slice(0, 20) : [];
+    const cells = rows.map(row => Array.isArray(row) ? row.slice(0, 8).map(cell => boundedText(cell, 300)) : []);
+    return {
+      caption: boundedText(value && value.caption, 300),
+      number: Math.max(1, Number(value && value.number) || 1),
+      rows: cells.length ? cells : [['Column 1', 'Column 2'], ['', '']],
+    };
+  }
+
+  class AcademicTableBlot extends AcademicBlock {
+    static create(value) {
+      const data = normalizeTableData(value);
+      const node = super.create();
+      node.dataset.tableData = JSON.stringify(data);
+      node.setAttribute('contenteditable', 'false');
+      if (data.caption) {
+        const caption = document.createElement('figcaption');
+        caption.textContent = 'Table ' + data.number + '. ' + data.caption;
+        node.appendChild(caption);
+      }
+      const table = document.createElement('table');
+      const head = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      data.rows[0].forEach(text => {
+        const cell = document.createElement('th');
+        cell.scope = 'col';
+        cell.textContent = text;
+        headRow.appendChild(cell);
+      });
+      head.appendChild(headRow);
+      table.appendChild(head);
+      if (data.rows.length > 1) {
+        const body = document.createElement('tbody');
+        data.rows.slice(1).forEach(row => {
+          const tr = document.createElement('tr');
+          data.rows[0].forEach((_header, index) => {
+            const cell = document.createElement('td');
+            cell.textContent = row[index] || '';
+            tr.appendChild(cell);
+          });
+          body.appendChild(tr);
+        });
+        table.appendChild(body);
+      }
+      node.appendChild(table);
+      return node;
+    }
+
+    static value(node) {
+      return normalizeTableData(readAcademicData(node, 'tableData', null));
+    }
+  }
+  AcademicTableBlot.blotName = 'academicTable';
+  AcademicTableBlot.tagName = 'figure';
+  AcademicTableBlot.className = 'academic-table';
+  Quill.register(AcademicTableBlot, true);
+
+  function safeMathML(source) {
+    if (!/^\s*<math(?:\s|>)/i.test(source)) return null;
+    const parsed = new DOMParser().parseFromString(source, 'application/xml');
+    const sourceRoot = parsed.documentElement;
+    if (!sourceRoot || sourceRoot.localName !== 'math' || parsed.querySelector('parsererror')) return null;
+    const allowed = new Set([
+      'math', 'mrow', 'mi', 'mn', 'mo', 'mtext', 'msup', 'msub', 'msubsup',
+      'mfrac', 'msqrt', 'mroot', 'mover', 'munder', 'munderover', 'mfenced',
+      'mtable', 'mtr', 'mtd', 'mstyle', 'mspace',
+    ]);
+    function copy(node) {
+      if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.nodeValue || '');
+      if (node.nodeType !== Node.ELEMENT_NODE || !allowed.has(node.localName)) return null;
+      const element = document.createElementNS('http://www.w3.org/1998/Math/MathML', node.localName);
+      Array.from(node.childNodes).forEach(child => {
+        const safeChild = copy(child);
+        if (safeChild) element.appendChild(safeChild);
+      });
+      return element;
+    }
+    return copy(sourceRoot);
+  }
+
+  class AcademicEquationBlot extends AcademicBlock {
+    static create(value) {
+      const source = boundedText(value && value.source, 4000);
+      const number = Math.max(1, Number(value && value.number) || 1);
+      const node = super.create();
+      node.dataset.equationData = JSON.stringify({ source, number });
+      node.setAttribute('contenteditable', 'false');
+      node.setAttribute('aria-label', 'Academic equation');
+      const body = document.createElement('div');
+      body.className = 'equation-body';
+      const math = safeMathML(source);
+      if (math) {
+        math.setAttribute('display', 'block');
+        body.appendChild(math);
+      } else {
+        body.textContent = source;
+      }
+      node.appendChild(body);
+      const label = document.createElement('figcaption');
+      label.textContent = '(' + number + ')';
+      node.appendChild(label);
+      return node;
+    }
+
+    static value(node) {
+      return readAcademicData(node, 'equationData', { source: node.querySelector('.equation-body')?.textContent || '' });
+    }
+  }
+  AcademicEquationBlot.blotName = 'academicEquation';
+  AcademicEquationBlot.tagName = 'figure';
+  AcademicEquationBlot.className = 'academic-equation';
+  Quill.register(AcademicEquationBlot, true);
+
+  class AcademicCaptionBlot extends AcademicBlock {
+    static create(value) {
+      const data = {
+        type: value && value.type === 'Table' ? 'Table' : 'Figure',
+        number: Math.max(1, Number(value && value.number) || 1),
+        text: boundedText(value && value.text, 500),
+      };
+      const node = super.create();
+      node.dataset.captionData = JSON.stringify(data);
+      node.textContent = data.type + ' ' + data.number + '. ' + data.text;
+      return node;
+    }
+
+    static value(node) {
+      return readAcademicData(node, 'captionData', { type: 'Figure', number: 1, text: node.textContent || '' });
+    }
+  }
+  AcademicCaptionBlot.blotName = 'academicCaption';
+  AcademicCaptionBlot.tagName = 'figcaption';
+  AcademicCaptionBlot.className = 'academic-caption';
+  Quill.register(AcademicCaptionBlot, true);
+
+  class AcademicFootnoteBlot extends Embed {
+    static create(value) {
+      const data = {
+        id: boundedText(value && value.id, 80),
+        number: Math.max(1, Number(value && value.number) || 1),
+        text: boundedText(value && value.text, 2000),
+      };
+      const node = super.create();
+      node.dataset.footnoteData = JSON.stringify(data);
+      node.textContent = String(data.number);
+      node.setAttribute('aria-label', 'Footnote ' + data.number + ': ' + data.text);
+      return node;
+    }
+
+    static value(node) {
+      return readAcademicData(node, 'footnoteData', { id: '', number: 1, text: '' });
+    }
+  }
+  AcademicFootnoteBlot.blotName = 'academicFootnote';
+  AcademicFootnoteBlot.tagName = 'sup';
+  AcademicFootnoteBlot.className = 'academic-footnote';
+  Quill.register(AcademicFootnoteBlot, true);
+
+  class AcademicContentsBlot extends AcademicBlock {
+    static create(value) {
+      const items = Array.isArray(value && value.items) ? value.items.slice(0, 300) : [];
+      const node = super.create();
+      node.dataset.contentsData = JSON.stringify({ items });
+      node.setAttribute('contenteditable', 'false');
+      const title = document.createElement('strong');
+      title.textContent = 'Table of Contents';
+      node.appendChild(title);
+      const list = document.createElement('ol');
+      items.forEach(item => {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = '#';
+        link.dataset.editorIndex = String(Math.max(0, Number(item.index) || 0));
+        link.textContent = boundedText(item.title, 300) + '  ·  ' + Math.max(1, Number(item.page) || 1);
+        li.appendChild(link);
+        list.appendChild(li);
+      });
+      node.appendChild(list);
+      return node;
+    }
+
+    static value(node) {
+      return readAcademicData(node, 'contentsData', { items: [] });
+    }
+  }
+  AcademicContentsBlot.blotName = 'academicContents';
+  AcademicContentsBlot.tagName = 'div';
+  AcademicContentsBlot.className = 'academic-contents';
+  Quill.register(AcademicContentsBlot, true);
+
+  class AcademicListBlot extends AcademicBlock {
+    static create(value) {
+      const items = Array.isArray(value && value.items) ? value.items.slice(0, 300) : [];
+      const validTitles = new Set(['List of Tables', 'List of Figures', 'Footnotes']);
+      const titleText = validTitles.has(value && value.title) ? value.title : 'List of Figures';
+      const node = super.create();
+      node.dataset.listTitle = titleText;
+      node.dataset.academicListData = JSON.stringify({ items, title: titleText });
+      node.setAttribute('contenteditable', 'false');
+      const title = document.createElement('strong');
+      title.textContent = titleText;
+      node.appendChild(title);
+      const list = document.createElement('ol');
+      items.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = boundedText(item.text, 500) + '  ·  ' + Math.max(1, Number(item.page) || 1);
+        list.appendChild(li);
+      });
+      node.appendChild(list);
+      return node;
+    }
+
+    static value(node) {
+      return readAcademicData(node, 'academicListData', { items: [], title: 'List of Figures' });
+    }
+  }
+  AcademicListBlot.blotName = 'academicList';
+  AcademicListBlot.tagName = 'div';
+  AcademicListBlot.className = 'academic-list';
+  Quill.register(AcademicListBlot, true);
+
   // ── Register custom image blot with width/alignment persistence ─
   const BaseImage = Quill.import('formats/image');
 
@@ -149,6 +416,7 @@
   let paginationFrame = null;
   let activePage = 1;
   let lastLayoutSignature = '';
+  let lastEditorRange = null;
 
   function parsePx(value, fallback) {
     const n = parseFloat(value);
@@ -157,14 +425,18 @@
 
   function syncPaperMetrics(canvas) {
     const rootStyles = window.getComputedStyle(document.documentElement);
-    const baseWidth = parsePx(rootStyles.getPropertyValue('--page-width'), 794);
-    const baseHeight = parsePx(rootStyles.getPropertyValue('--page-height'), 1123);
+    const baseWidth = parsePx(canvas.style.getPropertyValue('--document-page-width'), parsePx(rootStyles.getPropertyValue('--page-width'), 794));
+    const baseHeight = parsePx(canvas.style.getPropertyValue('--document-page-height'), parsePx(rootStyles.getPropertyValue('--page-height'), 1123));
     const basePadding = parsePx(rootStyles.getPropertyValue('--page-padding'), 72);
     const visibleWidth = canvas.clientWidth || baseWidth;
     const scale = Math.min(1, visibleWidth / baseWidth);
 
     canvas.style.setProperty('--page-height', Math.round(baseHeight * scale) + 'px');
     canvas.style.setProperty('--page-padding', Math.max(20, Math.round(basePadding * scale)) + 'px');
+    ['top', 'right', 'bottom', 'left'].forEach(function (side) {
+      const baseMargin = parsePx(canvas.style.getPropertyValue('--document-margin-' + side), basePadding);
+      canvas.style.setProperty('--page-margin-' + side, Math.max(12, Math.round(baseMargin * scale)) + 'px');
+    });
   }
 
   function pageMetrics(canvas) {
@@ -201,6 +473,16 @@
       const computed = window.getComputedStyle(block);
       const top = block.offsetTop;
       const height = block.offsetHeight + parsePx(computed.marginBottom, 0);
+
+      if (block.classList.contains('doc-page-break')) {
+        const nextPageStart = (Math.floor(Math.max(0, top) / pitch) + 1) * pitch;
+        const existingPadding = parsePx(computed.paddingTop, 0);
+        block.setAttribute('data-page-flow-padding', block.style.paddingTop || '');
+        block.style.paddingTop = (existingPadding + Math.max(0, nextPageStart - top - height)) + 'px';
+        currentPage = Math.floor(nextPageStart / pitch);
+        pageEnd = (currentPage * pitch) + metrics.contentHeight;
+        return;
+      }
 
       while (top >= pageEnd) {
         currentPage += 1;
@@ -340,6 +622,14 @@
     return start < end ? { start, end } : null;
   }
 
+  function getPageFor(index) {
+    const canvas = document.getElementById('page-canvas');
+    if (!canvas) return 1;
+    const metrics = pageMetrics(canvas);
+    const bounds = quill.getBounds(Math.max(0, Math.min(index, quill.getLength() - 1)));
+    return Math.floor(Math.max(0, bounds.top) / (metrics.pageHeight + metrics.pageGap)) + 1;
+  }
+
   function deletePage(page) {
     const canvas = document.getElementById('page-canvas');
     if (!canvas) return;
@@ -391,6 +681,7 @@
       renderPageNavigation(pageCount, metrics);
       lastLayoutSignature = layoutSignature;
     }
+    window.DocumentSettings?.refreshRunningMatter?.();
     setActivePage(activePage, pageCount);
   }
 
@@ -405,6 +696,7 @@
   quill.on('text-change', schedulePaginationUpdate);
   quill.on('selection-change', function (range) {
     if (!range) return;
+    lastEditorRange = { index: range.index, length: range.length };
     const canvas = document.getElementById('page-canvas');
     if (!canvas) return;
     const metrics = pageMetrics(canvas);
@@ -431,6 +723,16 @@
   document.getElementById('page-next-btn')?.addEventListener('click', function () { goToPage(activePage + 1); });
   document.getElementById('page-status')?.addEventListener('click', function () { goToPage(activePage); });
   document.getElementById('page-delete-btn')?.addEventListener('click', function () { deletePage(activePage); });
+  document.getElementById('btn-page-break')?.addEventListener('click', function () {
+    const range = quill.getSelection() || lastEditorRange || { index: quill.getLength() - 1, length: 0 };
+    const index = Math.max(0, Math.min(range.index, quill.getLength() - 1));
+    const length = Math.min(range.length, quill.getLength() - index - 1);
+    if (length) quill.deleteText(index, length, 'user');
+    quill.insertEmbed(index, 'pageBreak', true, 'user');
+    quill.setSelection(Math.min(index + 1, quill.getLength() - 1), 0, 'silent');
+    lastEditorRange = { index: index + 1, length: 0 };
+    schedulePaginationUpdate();
+  });
   document.getElementById('page-area')?.addEventListener('scroll', function () {
     const canvas = document.getElementById('page-canvas');
     const pageArea = document.getElementById('page-area');
@@ -449,6 +751,7 @@
   window.PagePagination = {
     refresh: schedulePaginationUpdate,
     goToPage,
+    getPageFor,
     deletePage,
     clearFlow: function () { resetPageFlow(quill.root); },
   };

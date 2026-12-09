@@ -2,6 +2,10 @@
    print.css — @media print rules for browser Print dialog
    ================================================================ */
 
+.document-print-running-matter {
+  display: none;
+}
+
 @media print {
   /* Hide all chrome */
   .app-header,
@@ -21,9 +25,24 @@
     padding: 0;
   }
 
-  .page-navigation, .page-markers, .stats-panel, .find-replace-bar, .help-dialog {
+  .page-navigation, .page-markers, .page-running-matter, .stats-panel, .find-replace-bar, .help-dialog {
     display: none !important;
   }
+
+  .document-print-running-matter {
+    position: fixed !important;
+    display: flex !important;
+    justify-content: space-between;
+    color: #555 !important;
+    font: 9pt Arial, Helvetica, sans-serif !important;
+    line-height: 1 !important;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .document-print-header { top: 5mm; justify-content: center; }
+  .document-print-footer { bottom: 5mm; }
+  .document-print-page-number::after { content: counter(page); }
 
   .page-area {
     margin: 0 !important;
@@ -57,6 +76,19 @@
   .ql-editor {
     color: #000000 !important;
     min-height: unset !important;
+  }
+
+  .ql-editor .doc-page-break {
+    display: block !important;
+    height: 0 !important;
+    border: 0 !important;
+    padding: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .ql-editor .doc-page-break::after {
+    display: none !important;
   }
 
   /* Prevent elements breaking across pages badly */

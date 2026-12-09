@@ -43,8 +43,8 @@
 
   <!-- App CSS -->
   <link rel="stylesheet" href="css/theme.css?v=12">
-  <link rel="stylesheet" href="css/app.css?v=15">
-  <link rel="stylesheet" href="css/editor.css?v=13">
+  <link rel="stylesheet" href="css/app.css?v=19">
+  <link rel="stylesheet" href="css/editor.css?v=16">
   <link rel="stylesheet" href="print.css" media="print">
 </head>
 <body>
@@ -93,6 +93,9 @@
       </button>
       <button class="btn btn-ghost" id="templates-btn" title="Document templates">
         <i class="fas fa-layer-group"></i> Templates
+      </button>
+      <button class="btn btn-ghost" id="citations-btn" title="Manage IEEE references">
+        <i class="fas fa-book"></i> References
       </button>
       <button class="btn btn-ghost" id="new-doc-btn" title="New document">
         <i class="fas fa-file"></i> New
@@ -265,6 +268,12 @@
         <button class="toolbar-btn" id="btn-image" title="Insert image">
           <i class="fas fa-image"></i>
         </button>
+        <button class="toolbar-btn" id="btn-page-break" title="Insert page break">
+          <i class="fas fa-file-alt"></i>
+        </button>
+        <button class="toolbar-btn" id="btn-academic-tools" title="Scholarly tools">
+          <i class="fas fa-microscope"></i>
+        </button>
         <button class="toolbar-btn" id="btn-hr" title="Insert horizontal line">
           <i class="fas fa-minus"></i>
         </button>
@@ -326,6 +335,7 @@
       <div class="page-thumbnail-list" id="page-thumbnail-list"></div>
     </aside>
     <div class="page-canvas" id="page-canvas">
+      <div class="page-running-matter" id="page-running-matter" aria-hidden="true"></div>
       <div class="page-markers" id="page-markers" aria-hidden="true"></div>
       <div id="editor-container">
         <!-- Quill mounts here -->
@@ -494,6 +504,9 @@
       <button id="grammar-status-badge" class="status-grammar-badge" title="Grammar check status">✓</button>
     </div>
     <div class="status-right">
+      <button class="status-page-current" id="page-setup-btn" type="button" title="Set paper size, margins, and running matter">
+        <i class="fas fa-file-alt" aria-hidden="true"></i> Page setup
+      </button>
       <label for="zoom-select" class="status-label">Zoom:</label>
       <select id="zoom-select" class="zoom-select">
         <option value="0.75">75%</option>
@@ -504,6 +517,157 @@
       </select>
     </div>
   </footer>
+
+  <!-- ─── Page Setup Modal ─────────────────────────────────── -->
+  <div class="modal-overlay hidden" id="page-setup-modal" role="dialog" aria-modal="true" aria-labelledby="page-setup-title">
+    <div class="modal page-setup-modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="page-setup-title"><i class="fas fa-file-alt"></i> Page setup</h3>
+        <button class="panel-close-btn" id="page-setup-close" type="button" aria-label="Close page setup"><i class="fas fa-times"></i></button>
+      </div>
+      <p class="modal-body">Set page geometry and running text. Journal and university requirements vary; verify the selected rules with your institution.</p>
+      <div class="page-setup-grid">
+        <div class="form-group">
+          <label for="page-paper">Paper</label>
+          <select id="page-paper" class="form-input">
+            <option value="a4">A4 (210 × 297 mm)</option>
+            <option value="letter">US Letter (8.5 × 11 in)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="page-line-spacing">Line spacing</label>
+          <select id="page-line-spacing" class="form-input">
+            <option value="1">Single</option>
+            <option value="1.5">1.5 lines</option>
+            <option value="2">Double</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="page-margin-top">Top margin (mm)</label>
+          <input id="page-margin-top" class="form-input" type="number" min="10" max="50" step="0.5">
+        </div>
+        <div class="form-group">
+          <label for="page-margin-right">Right margin (mm)</label>
+          <input id="page-margin-right" class="form-input" type="number" min="10" max="50" step="0.5">
+        </div>
+        <div class="form-group">
+          <label for="page-margin-bottom">Bottom margin (mm)</label>
+          <input id="page-margin-bottom" class="form-input" type="number" min="10" max="50" step="0.5">
+        </div>
+        <div class="form-group">
+          <label for="page-margin-left">Left margin (mm)</label>
+          <input id="page-margin-left" class="form-input" type="number" min="10" max="50" step="0.5">
+        </div>
+        <div class="form-group page-setup-wide">
+          <label for="page-header">Running header</label>
+          <input id="page-header" class="form-input" type="text" maxlength="120" placeholder="Optional header text">
+        </div>
+        <div class="form-group page-setup-wide">
+          <label for="page-footer">Running footer</label>
+          <input id="page-footer" class="form-input" type="text" maxlength="120" placeholder="Optional footer text">
+        </div>
+        <label class="page-setup-checkbox page-setup-wide" for="page-page-numbers">
+          <input id="page-page-numbers" type="checkbox">
+          <span>Show page numbers</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="page-setup-cancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="page-setup-save" type="button">Apply page setup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── IEEE References Modal ─────────────────────────────── -->
+  <div class="modal-overlay hidden" id="citations-modal" role="dialog" aria-modal="true" aria-labelledby="citations-title">
+    <div class="modal citations-modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="citations-title"><i class="fas fa-book"></i> IEEE references</h3>
+        <button class="panel-close-btn" id="citations-close" type="button" aria-label="Close references"><i class="fas fa-times"></i></button>
+      </div>
+      <p class="modal-body">Add source details, insert numbered citations at the cursor, and generate a reference list. Citation numbers follow first appearance in the document.</p>
+      <div class="form-group">
+        <label for="reference-authors">Author(s)</label>
+        <input id="reference-authors" class="form-input" type="text" placeholder="A. Author and B. Author">
+      </div>
+      <div class="form-group">
+        <label for="reference-title">Title</label>
+        <input id="reference-title" class="form-input" type="text" placeholder="Title of the article or book">
+      </div>
+      <div class="page-setup-grid">
+        <div class="form-group">
+          <label for="reference-publication">Journal, conference, or publisher</label>
+          <input id="reference-publication" class="form-input" type="text" placeholder="Publication">
+        </div>
+        <div class="form-group">
+          <label for="reference-year">Year</label>
+          <input id="reference-year" class="form-input" type="text" inputmode="numeric" maxlength="4" placeholder="2026">
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="reference-doi">DOI or URL (optional)</label>
+        <input id="reference-doi" class="form-input" type="url" placeholder="https://doi.org/...">
+      </div>
+      <div class="modal-actions reference-actions">
+        <button class="btn btn-ghost" id="reference-add" type="button">Add reference</button>
+        <button class="btn btn-ghost" id="reference-insert" type="button">Insert citation</button>
+        <button class="btn btn-primary" id="reference-bibliography" type="button">Insert reference list</button>
+      </div>
+      <ol class="reference-list" id="reference-list"></ol>
+    </div>
+  </div>
+
+  <!-- ─── Scholarly Tools Modal ────────────────────────────── -->
+  <div class="modal-overlay hidden" id="academic-tools-modal" role="dialog" aria-modal="true" aria-labelledby="academic-tools-title">
+    <div class="modal academic-tools-modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="academic-tools-title"><i class="fas fa-microscope"></i> Scholarly tools</h3>
+        <button class="panel-close-btn" id="academic-tools-close" type="button" aria-label="Close scholarly tools"><i class="fas fa-times"></i></button>
+      </div>
+      <p class="modal-body">Add structured tables, MathML or Unicode equations, captions, and numbered footnotes. Generated lists can be refreshed after editing.</p>
+      <section class="academic-tool-section" aria-labelledby="academic-table-title">
+        <h4 id="academic-table-title">Data table</h4>
+        <div class="academic-table-controls">
+          <label>Rows <input id="academic-table-rows" class="form-input" type="number" min="2" max="20" value="3"></label>
+          <label>Columns <input id="academic-table-columns" class="form-input" type="number" min="1" max="8" value="3"></label>
+          <label>Caption <input id="academic-table-caption" class="form-input" type="text" maxlength="300" placeholder="Optional table caption"></label>
+        </div>
+        <div id="academic-table-cells" class="academic-table-cells"></div>
+        <button class="btn btn-primary" id="academic-table-insert" type="button">Insert table</button>
+      </section>
+      <section class="academic-tool-section" aria-labelledby="academic-equation-title">
+        <h4 id="academic-equation-title">Equation</h4>
+        <label for="academic-equation-source">MathML or Unicode expression</label>
+        <textarea id="academic-equation-source" class="form-input academic-textarea" maxlength="4000" placeholder="For example: <math><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow></math>"></textarea>
+        <button class="btn btn-ghost" id="academic-equation-insert" type="button">Insert numbered equation</button>
+      </section>
+      <section class="academic-tool-section" aria-labelledby="academic-caption-title">
+        <h4 id="academic-caption-title">Figure or table caption</h4>
+        <div class="academic-table-controls">
+          <label for="academic-caption-kind">Type
+            <select id="academic-caption-kind" class="form-input"><option>Figure</option><option>Table</option></select>
+          </label>
+          <label for="academic-caption-text">Caption
+            <input id="academic-caption-text" class="form-input" type="text" maxlength="500" placeholder="Describe the figure or table">
+          </label>
+        </div>
+        <button class="btn btn-ghost" id="academic-caption-insert" type="button">Insert caption</button>
+      </section>
+      <section class="academic-tool-section" aria-labelledby="academic-footnote-title">
+        <h4 id="academic-footnote-title">Footnote</h4>
+        <label for="academic-footnote-text">Footnote text</label>
+        <textarea id="academic-footnote-text" class="form-input academic-textarea" maxlength="2000" placeholder="Add a note or qualification"></textarea>
+        <button class="btn btn-ghost" id="academic-footnote-insert" type="button">Insert numbered footnote</button>
+      </section>
+      <section class="academic-tool-section academic-generated-lists" aria-label="Generated scholarly lists">
+        <button class="btn btn-ghost" id="academic-toc-generate" type="button">Generate / update contents</button>
+        <button class="btn btn-ghost" id="academic-figures-generate" type="button">Generate / update figure list</button>
+        <button class="btn btn-ghost" id="academic-tables-generate" type="button">Generate / update table list</button>
+        <button class="btn btn-ghost" id="academic-footnotes-generate" type="button">Generate / update footnotes</button>
+      </section>
+      <div class="modal-actions"><button class="btn btn-ghost" id="academic-tools-done" type="button">Done</button></div>
+    </div>
+  </div>
 
   <!-- ─── New Document Modal ──────────────────────────────── -->
   <div class="modal-overlay hidden" id="new-doc-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -565,15 +729,18 @@
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
   <!-- ─── Scripts ─────────────────────────────────────────── -->
-  <script src="js/editor.js?v=15"></script>
+  <script src="js/editor.js?v=19"></script>
+  <script src="js/documentsettings.js?v=3"></script>
   <script src="js/analysis.js?v=14"></script>
   <script src="js/aidetect_llm.js?v=14"></script>
-  <script src="js/autosave.js?v=13"></script>
-  <script src="js/export.js?v=11"></script>
+  <script src="js/autosave.js?v=14"></script>
+  <script src="js/export.js?v=15"></script>
+  <script src="js/citations.js?v=1"></script>
+  <script src="js/academic-tools.js?v=1"></script>
   <script src="js/findreplace.js?v=13"></script>
-  <script src="js/templates.js?v=13"></script>
+  <script src="js/templates.js?v=15"></script>
   <script src="js/statspanel.js?v=14"></script>
-  <script src="js/ui.js?v=13"></script>
+  <script src="js/ui.js?v=15"></script>
   <script src="js/usability.js?v=1"></script>
   <script src="js/app.js?v=13"></script>
 

@@ -347,7 +347,10 @@ body {
   max-width: 100%;
   min-height: var(--page-height);
   border-radius: 3px;
-  padding: var(--page-padding);
+  padding: var(--page-margin-top, var(--page-padding))
+    var(--page-margin-right, var(--page-padding))
+    var(--page-margin-bottom, var(--page-padding))
+    var(--page-margin-left, var(--page-padding));
   transition: background 0.2s, box-shadow 0.2s;
   transform-origin: top center;
   position: relative;
@@ -395,6 +398,13 @@ body {
   pointer-events: none;
 }
 
+.page-running-matter {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
 .page-marker {
   position: absolute;
   right: 14px;
@@ -406,6 +416,22 @@ body {
   line-height: 1;
   opacity: 0.8;
 }
+
+.running-matter {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.running-header { text-align: center; }
+.running-footer { align-items: flex-end; }
 
 .page-gutter {
   position: absolute;
@@ -1601,6 +1627,41 @@ body {
   overflow-y: auto;
 }
 
+.page-setup-modal,
+.citations-modal,
+.academic-tools-modal {
+  width: min(620px, 95vw);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.academic-tools-modal { width: min(780px, 95vw); }
+.academic-tool-section { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
+.academic-tool-section h4 { margin: 0 0 10px; color: var(--text-primary); font-size: 14px; }
+.academic-tool-section > label { display: block; margin-bottom: 6px; color: var(--text-secondary); font-size: 13px; }
+.academic-table-controls { display: grid; grid-template-columns: 90px 90px minmax(160px, 1fr); gap: 12px; margin-bottom: 12px; }
+.academic-table-controls label { display: grid; gap: 5px; color: var(--text-secondary); font-size: 12px; }
+.academic-table-cells { display: grid; grid-template-columns: repeat(var(--table-columns, 3), minmax(80px, 1fr)); gap: 6px; max-height: 220px; overflow: auto; margin: 10px 0; }
+.academic-table-cells label { display: grid; gap: 3px; min-width: 0; color: var(--text-muted); font-size: 10px; }
+.academic-table-cells .form-input { padding: 6px; min-width: 0; font-size: 12px; }
+.academic-textarea { min-height: 70px; resize: vertical; font-family: 'Source Code Pro', monospace; }
+.academic-generated-lists { display: flex; flex-wrap: wrap; gap: 8px; }
+.academic-generated-lists .btn { flex: 1 1 180px; }
+
+.page-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+
+.page-setup-grid .form-group { margin-bottom: 14px; }
+.page-setup-wide { grid-column: 1 / -1; }
+.page-setup-checkbox { display: flex; align-items: center; gap: 8px; margin: 4px 0 20px; color: var(--text-secondary); font-size: 13px; }
+.reference-actions { flex-wrap: wrap; margin: 12px 0 18px; }
+.reference-list { max-height: 180px; overflow-y: auto; padding-left: 28px; color: var(--text-secondary); font-size: 13px; }
+.reference-list li { margin: 6px 0; }
+.reference-list button { margin-left: 8px; }
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -1744,6 +1805,12 @@ body.focus-mode .page-canvas {
   .status-left > #ai-status-badge,
   .status-left > #grammar-status-badge { display: none; }
   .status-label { display: none; }
+  #page-setup-btn { font-size: 0; padding: 2px 6px; }
+  #page-setup-btn i { font-size: 13px; }
+  .page-setup-grid { grid-template-columns: 1fr; }
+  .page-setup-wide { grid-column: auto; }
+  .academic-table-controls { grid-template-columns: 1fr 1fr; }
+  .academic-table-controls label:last-child { grid-column: 1 / -1; }
 }
 
 /* ─── PDF Export Overlay ────────────────────────────────────── */
@@ -1893,8 +1960,8 @@ kbd { font: inherit; font-size: 12px; border: 1px solid var(--border); border-ra
 }
 
 @media (max-width: 420px) {
-  #templates-btn, #new-doc-btn { font-size: 0; gap: 0; padding: 8px; }
-  #templates-btn i, #new-doc-btn i { font-size: 14px; }
+  #templates-btn, #citations-btn, #new-doc-btn { font-size: 0; gap: 0; padding: 8px; }
+  #templates-btn i, #citations-btn i, #new-doc-btn i { font-size: 14px; }
   .find-group { flex-basis: 70%; }
   .find-close-btn { position: absolute; top: 8px; right: 8px; }
   .find-replace-bar { padding-right: 40px; }

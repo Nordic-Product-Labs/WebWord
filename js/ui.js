@@ -222,6 +222,8 @@
 
     window.quill.setContents([], 'silent');
     window.quill.history.clear();
+    window.DocumentSettings?.reset?.();
+    window.Citations?.reset?.();
     window.PagePagination?.refresh?.();
     const titleInput = document.getElementById('doc-title');
     if (titleInput) titleInput.value = 'Untitled Document';
@@ -719,7 +721,30 @@
     function exportTXT() {
     try {
       const filename = getSafeFilename() + '.txt';
-      const text     = window.quill.getText();
+        const text = window.quill.getContents().ops.map(op => {
+          if (typeof op.insert === 'string') return op.insert;
+          if (op.insert && op.insert.citation) return op.insert.citation.label || '[?]';
+          if (op.insert && op.insert.academicFootnote) return '[' + op.insert.academicFootnote.number + ']';
+          if (op.insert && op.insert.academicEquation) return op.insert.academicEquation.source || '';
+          if (op.insert && op.insert.academicCaption) {
+            const caption = op.insert.academicCaption;
+            return caption.type + ' ' + caption.number + '. ' + caption.text;
+          }
+          if (op.insert && op.insert.academicTable) {
+            const table = op.insert.academicTable;
+            const title = table.caption ? 'Table ' + table.number + '. ' + table.caption + '\n' : '';
+            return title + (table.rows || []).map(row => row.join('\t')).join('\n') + '\n';
+          }
+          if (op.insert && op.insert.academicContents) {
+            return 'Table of Contents\n' + (op.insert.academicContents.items || [])
+              .map(item => item.title + '\t' + item.page).join('\n') + '\n';
+          }
+          if (op.insert && op.insert.academicList) {
+            return op.insert.academicList.title + '\n' + (op.insert.academicList.items || [])
+              .map(item => item.text + '\t' + item.page).join('\n') + '\n';
+          }
+          return '\uFFFC';
+        }).join('');
       const blob     = new Blob([text], { type: 'text/plain;charset=utf-8' });
       const url      = URL.createObjectURL(blob);
       const a        = Object.assign(document.createElement('a'), { href: url, download: filename });
@@ -742,6 +767,8 @@
       const content    = window.ExportPDF?.sanitizeHtml
         ? window.ExportPDF.sanitizeHtml(rawContent)
         : rawContent;
+      const settings = window.DocumentSettings?.get();
+      const lineSpacing = settings?.lineSpacing || 1.7;
       const html      = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -749,10 +776,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${safeTitle}</title>
 <style>
-  body { font-family: Inter, -apple-system, sans-serif; max-width: 794px; margin: 40px auto; padding: 0 40px; line-height: 1.7; color: #202124; }
+  body { font-family: Inter, -apple-system, sans-serif; max-width: 794px; margin: 40px auto; padding: 0 40px; line-height: ${lineSpacing}; color: #202124; }
   h1,h2,h3,h4 { margin: 1em 0 0.4em; }
   blockquote { border-left: 4px solid #1a73e8; margin: 1em 0; padding: 0.6em 1.2em; color: #5f6368; font-style: italic; }
   pre { background: #1e1e2e; color: #cdd6f4; padding: 16px; border-radius: 8px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th,td { border: 1px solid #999; padding: 6px 9px; text-align: left; vertical-align: top; }
+  figure { margin: 1.2em 0; break-inside: avoid; }
+  figcaption { margin: .4em 0; text-align: center; font-style: italic; color: #444; }
+  .academic-equation { text-align: center; }
+  .academic-footnote { font-size: .75em; vertical-align: super; }
+  .academic-contents ol,.academic-list ol { padding-left: 2em; }
+  .doc-page-break { display:block; height:0; break-after:page; page-break-after:always; }
   a { color: #1a73e8; }
 </style>
 </head>
