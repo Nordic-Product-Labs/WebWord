@@ -725,12 +725,23 @@
   document.getElementById('page-delete-btn')?.addEventListener('click', function () { deletePage(activePage); });
   document.getElementById('btn-page-break')?.addEventListener('click', function () {
     const range = quill.getSelection() || lastEditorRange || { index: quill.getLength() - 1, length: 0 };
-    const index = Math.max(0, Math.min(range.index, quill.getLength() - 1));
+    let index = Math.max(0, Math.min(range.index, quill.getLength() - 1));
     const length = Math.min(range.length, quill.getLength() - index - 1);
     if (length) quill.deleteText(index, length, 'user');
+
+    if (index > 0 && quill.getText(index - 1, 1) !== '\n') {
+      quill.insertText(index, '\n', 'user');
+      index += 1;
+    }
+
     quill.insertEmbed(index, 'pageBreak', true, 'user');
-    quill.setSelection(Math.min(index + 1, quill.getLength() - 1), 0, 'silent');
-    lastEditorRange = { index: index + 1, length: 0 };
+    const nextIndex = index + 1;
+    if (quill.getText(nextIndex, 1) !== '\n') {
+      quill.insertText(nextIndex, '\n', 'user');
+    }
+    const cursorIndex = Math.min(nextIndex + 1, quill.getLength() - 1);
+    quill.setSelection(cursorIndex, 0, 'silent');
+    lastEditorRange = { index: cursorIndex, length: 0 };
     schedulePaginationUpdate();
   });
   document.getElementById('page-area')?.addEventListener('scroll', function () {
