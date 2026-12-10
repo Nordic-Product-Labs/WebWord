@@ -735,11 +735,7 @@
     }
 
     quill.insertEmbed(index, 'pageBreak', true, 'user');
-    const nextIndex = index + 1;
-    if (quill.getText(nextIndex, 1) !== '\n') {
-      quill.insertText(nextIndex, '\n', 'user');
-    }
-    const cursorIndex = Math.min(nextIndex + 1, quill.getLength() - 1);
+    const cursorIndex = Math.min(index + 1, quill.getLength() - 1);
     quill.setSelection(cursorIndex, 0, 'silent');
     lastEditorRange = { index: cursorIndex, length: 0 };
     schedulePaginationUpdate();
