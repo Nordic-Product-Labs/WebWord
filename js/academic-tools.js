@@ -203,7 +203,7 @@
       window.showToast?.('Add captions before generating ' + title.toLowerCase() + '.', 'warning');
       return;
     }
-    upsertBlock('academicList', '.academic-list', { title, items }, title);
+    upsertBlock('academicList', '.academic-list', { title, items }, title, title);
     window.showToast?.(title + ' generated. Refresh it after editing captions.', 'success');
   }
 

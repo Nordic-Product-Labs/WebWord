@@ -21,7 +21,7 @@
     }).filter(item => item.id && item.authors && item.title);
   }
 
-  function citedOrder() {
+  function firstCitedOrder() {
     const ordered = [];
     const seen = new Set();
     window.quill.root.querySelectorAll('.academic-citation').forEach(node => {
@@ -31,6 +31,12 @@
         ordered.push(id);
       }
     });
+    return ordered;
+  }
+
+  function citedOrder() {
+    const ordered = firstCitedOrder();
+    const seen = new Set(ordered);
     references.forEach(ref => {
       if (!seen.has(ref.id)) ordered.push(ref.id);
     });
@@ -182,7 +188,7 @@
   }
 
   function insertBibliography() {
-    const ordered = citedOrder().map(id => references.find(reference => reference.id === id)).filter(Boolean);
+    const ordered = firstCitedOrder().map(id => references.find(reference => reference.id === id)).filter(Boolean);
     if (!ordered.length) {
       window.showToast?.('Add or cite at least one source first.', 'warning');
       return;

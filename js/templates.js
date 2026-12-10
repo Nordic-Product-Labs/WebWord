@@ -247,6 +247,52 @@
     },
   ];
 
+  function normalizeTemplateDelta(delta) {
+    const ops = [];
+    let lineFormats = {};
+
+    function append(insert, attributes) {
+      const previous = ops[ops.length - 1];
+      const attrs = attributes && Object.keys(attributes).length ? attributes : undefined;
+      if (previous && typeof insert === 'string' && typeof previous.insert === 'string'
+        && JSON.stringify(previous.attributes || {}) === JSON.stringify(attrs || {})) {
+        previous.insert += insert;
+      } else {
+        ops.push(attrs ? { insert, attributes: attrs } : { insert });
+      }
+    }
+
+    delta.ops.forEach(op => {
+      if (typeof op.insert !== 'string') {
+        append(op.insert, op.attributes);
+        return;
+      }
+
+      for (const character of op.insert) {
+        const attributes = { ...(op.attributes || {}) };
+        if (character === '\n') {
+          ['header', 'align'].forEach(name => {
+            delete attributes[name];
+            if (lineFormats[name] != null) attributes[name] = lineFormats[name];
+          });
+          append(character, attributes);
+          lineFormats = {};
+          continue;
+        }
+
+        ['header', 'align'].forEach(name => {
+          if (attributes[name] != null) {
+            lineFormats[name] = attributes[name];
+            delete attributes[name];
+          }
+        });
+        append(character, attributes);
+      }
+    });
+
+    return { ...delta, ops };
+  }
+
   // ── Render template cards ─────────────────────────────────────
   function renderTemplateCards() {
     const grid = document.getElementById('template-grid');
@@ -282,7 +328,7 @@
     if (!isEmpty && !confirm('Replace the current document with this template?')) return;
 
     window.FindReplace?.close();
-    window.quill.setContents(tpl.delta, 'user');
+    window.quill.setContents(normalizeTemplateDelta(tpl.delta), 'user');
     window.quill.history.clear();
     window.UI?.resetImageTools?.();
     window.Citations?.reset?.();
