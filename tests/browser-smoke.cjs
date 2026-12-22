@@ -171,6 +171,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   await run(`quill.setText(('A paragraph for pagination.\\n').repeat(80), 'user')`);
   await sleep(150);
   assert.ok(await run('Number(document.getElementById("page-canvas").style.getPropertyValue("--page-count")) > 1'));
+  assert.equal(await run(`(() => { const canvas=document.getElementById('page-canvas'); const root=quill.root; const styles=getComputedStyle(canvas); const pageHeight=parseFloat(styles.getPropertyValue('--page-height')); const gap=parseFloat(styles.getPropertyValue('--page-gap')); const contentHeight=pageHeight-parseFloat(styles.paddingTop)-parseFloat(styles.paddingBottom); const pitch=pageHeight+gap; return [...root.querySelectorAll('p')].every(block => { const padding=parseFloat(block.style.paddingTop)||0; const top=block.offsetTop+padding; const blockHeight=block.offsetHeight-padding; return (top%pitch)+blockHeight<=contentHeight+1; }); })()`), true, 'Paragraphs start on a page where they fit within printable space');
   await run(`quill.setText('A long pasted paragraph '.repeat(180), 'user')`);
   await sleep(150);
   assert.ok(await run('Number(document.getElementById("page-canvas").style.getPropertyValue("--page-count")) > 1'), 'Long paragraph paginates');

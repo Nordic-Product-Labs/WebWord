@@ -466,8 +466,6 @@
     resetPageFlow(editor);
 
     const pitch = metrics.pageHeight + metrics.pageGap;
-    let currentPage = 0;
-    let pageEnd = metrics.contentHeight;
 
     Array.from(editor.children).forEach(function (block) {
       const computed = window.getComputedStyle(block);
@@ -479,38 +477,21 @@
         const existingPadding = parsePx(computed.paddingTop, 0);
         block.setAttribute('data-page-flow-padding', block.style.paddingTop || '');
         block.style.paddingTop = (existingPadding + Math.max(0, nextPageStart - top - height)) + 'px';
-        currentPage = Math.floor(nextPageStart / pitch);
-        pageEnd = (currentPage * pitch) + metrics.contentHeight;
         return;
       }
 
-      while (top >= pageEnd) {
-        currentPage += 1;
-        pageEnd = (currentPage * pitch) + metrics.contentHeight;
-      }
+      const currentPage = Math.floor(Math.max(0, top) / pitch);
+      const pageEnd = (currentPage * pitch) + metrics.contentHeight;
+      const nextPageStart = (currentPage + 1) * pitch;
+      const entersPageMargin = top >= pageEnd;
+      const crossesPageMargin = top + height > pageEnd;
+      if ((!entersPageMargin && !crossesPageMargin) || height > metrics.contentHeight) return;
 
-      // Prose must flow through the remaining page space. Moving a paragraph
-      // as one unit creates large blank areas and makes pasted text appear to
-      // jump to the next page.
-      const isBlankBlock = block.textContent.trim() === '';
-      const isBreakable = !isBlankBlock && (block.tagName === 'P'
-        || block.tagName === 'LI'
-        || block.tagName === 'BLOCKQUOTE');
-      if (isBreakable) {
-        pageEnd = Math.max(pageEnd, top + height);
-        return;
-      }
-
-      // Keep compact structural blocks together when possible. Oversized
-      // blocks remain breakable because no page can contain them whole.
-      if (top + height <= pageEnd || height > metrics.contentHeight) return;
-
-      currentPage += 1;
-      const nextPageStart = currentPage * pitch;
+      // Keep a block together when it would run into the page's bottom margin
+      // or gutter. Oversized blocks remain naturally breakable across pages.
       const existingPadding = parsePx(computed.paddingTop, 0);
       block.setAttribute('data-page-flow-padding', block.style.paddingTop || '');
       block.style.paddingTop = (existingPadding + Math.max(0, nextPageStart - top)) + 'px';
-      pageEnd = nextPageStart + metrics.contentHeight;
     });
   }
 
